@@ -1,37 +1,376 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Copa Cristã — Draft Oficial</title>
   <script src="https://cdn.tailwindcss.com"></script>
-<!-- ... existing code ... -->
-      <!-- Navegação de Etapas -->
-      <div class="flex flex-wrap items-center justify-end gap-2.5">
-        <!-- Badge & Botão Credencial da Comissão / Nuvem -->
-        <button id="btn-commission-auth" onclick="openAuthModal()" class="px-3 py-2 rounded-xl bg-navy-950/90 hover:bg-navy-800 border border-white/15 text-xs font-semibold transition-all flex items-center gap-2" title="Gerenciar Login Google, Código da Sala e Sincronização em Nuvem">
-          <span id="cloud-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-500 shrink-0"></span>
-          <span id="cloud-status-label" class="text-slate-200 max-w-[170px] sm:max-w-[220px] truncate">Credencial da Comissão</span>
-        </button>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0d1526',
+              800: '#131f38',
+              700: '#1c2d4f',
+            },
+            gold: {
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070b14;
+      color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(245, 158, 11, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(59, 130, 246, 0.08), transparent 40%);
+      min-height: 100vh;
+    }
 
-        <nav class="flex items-center bg-navy-950/90 p-1 rounded-xl border border-white/10">
-          <button id="nav-setup" onclick="switchView('setup')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
-            <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">1</span>
-            <span>Configuração</span>
-          </button>
-          <button id="nav-draft" onclick="switchView('draft')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
-            <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">2</span>
-            <span>Sala de Draft</span>
-          </button>
-          <button id="nav-summary" onclick="switchView('summary')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
-            <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">3</span>
-            <span>Times Prontos</span>
-          </button>
-        </nav>
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1526;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35);
+      }
+      50% {
+        box-shadow: 0 0 24px 4px rgba(251, 191, 36, 0.2);
+      }
+    }
+
+    .active-turn-card {
+      animation: pulseGlow 2.4s infinite;
+    }
+
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.95) translateY(6px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop {
+      animation: popIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-gold-500 selection:text-navy-950 flex flex-col">
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+  <!-- Input oculto reutilizável para trocar foto de um jogador já cadastrado -->
+  <input id="edit-player-photo-input" type="file" accept="image/*" class="hidden" onchange="handleEditPlayerPhotoFile(event)" />
+
+  <!-- Cabeçalho Principal -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-navy-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Escudo / Ícone Copa Cristã -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center text-navy-950 shadow-lg shadow-gold-500/20 shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M5 3h14a1 1 0 0 1 1 1v2a5 5 0 0 1-3.2 4.66A6.01 6.01 0 0 1 13 14.92V18h3a1 1 0 0 1 1 1v2H7v-2a1 1 0 0 1 1-1h3v-3.08a6.01 6.01 0 0 1-3.8-4.26A5 5 0 0 1 4 6V4a1 1 0 0 1 1-1zm1 2v1a3 3 0 0 0 1.44 2.56A6.04 6.04 0 0 1 7 6V5H6zm12 0h-1v1c0 .9-.2 1.77-.56 2.56A3 3 0 0 0 18 6V5z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-extrabold text-lg sm:text-xl tracking-tight text-white">
+              Copa Cristã
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-gold-500/15 text-gold-400 border border-gold-400/30">
+              Draft Oficial
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Organização de Potes &amp; Escolha de Times ao Vivo</p>
+        </div>
       </div>
+
+      <!-- Navegação de Etapas -->
+      <nav class="flex items-center bg-navy-900/90 p-1 rounded-xl border border-white/10">
+        <button id="nav-setup" onclick="switchView('setup')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">1</span>
+          <span>Configuração</span>
+        </button>
+        <button id="nav-draft" onclick="switchView('draft')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">2</span>
+          <span>Sala de Draft</span>
+        </button>
+        <button id="nav-summary" onclick="switchView('summary')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5">
+          <span class="w-5 h-5 rounded-full bg-white/10 text-[11px] flex items-center justify-center">3</span>
+          <span>Times Prontos</span>
+        </button>
+      </nav>
     </div>
   </header>
-<!-- ... existing code ... -->
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== TELA 1: CONFIGURAÇÃO ==================== -->
+    <section id="view-setup" class="space-y-8 animate-pop">
+      <!-- Barra de Ações Rápidas -->
+      <div class="bg-navy-900/80 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-display font-bold text-base sm:text-lg text-white">Preparação do Campeonato</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Defina os 5 times e seus capitães, depois adicione os jogadores (com ou sem foto) nos 5 potes.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <button onclick="fillSampleData()" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 border border-blue-400/30 text-xs font-semibold transition-all">
+            ✨ Preencher Exemplo de Teste
+          </button>
+          <button onclick="openConfirmModal('clearAll')" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/25 text-xs font-semibold transition-all">
+            Limpar Tudo
+          </button>
+        </div>
+      </div>
+
+      <!-- Bloco 1: Os 5 Times e Capitães -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+            <span class="w-2 h-6 rounded-full bg-gold-400"></span>
+            1. Os 5 Times &amp; Capitães
+          </h3>
+          <span class="text-xs text-slate-400">Cada time inicia com seu capitão</span>
+        </div>
+
+        <div id="teams-setup-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- Bloco 2: Os 5 Potes de Jogadores -->
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-lg text-white flex items-center gap-2">
+              <span class="w-2 h-6 rounded-full bg-blue-500"></span>
+              2. Divisão dos 5 Potes
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Sem limite de jogadores por pote — clique na câmera para anexar foto ou clique no avatar para alterar.</p>
+          </div>
+          <span id="total-players-badge" class="px-3 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-slate-300">
+            0 jogadores cadastrados
+          </span>
+        </div>
+
+        <div id="pots-setup-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- Botão Avançar para Sala de Draft -->
+      <div class="pt-2 flex justify-end">
+        <button onclick="goToDraft()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-gold-400 to-gold-500 hover:from-gold-300 hover:to-gold-400 text-navy-950 font-display font-extrabold text-sm sm:text-base shadow-xl shadow-gold-500/20 transition-all flex items-center justify-center gap-2">
+          <span>Ir para a Sala de Draft</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== TELA 2: SALA DE DRAFT ==================== -->
+    <section id="view-draft" class="hidden space-y-6 animate-pop">
+
+      <!-- Painel Superior: Ordem dos Capitães & Controles -->
+      <div class="bg-navy-900/90 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-display font-bold text-lg text-white">Ordem de Escolha dos Capitães</h2>
+            <p class="text-xs text-slate-400">Sorteie ou ajuste a ordem. Cada pote continua em voltas até todos os jogadores dele serem escolhidos.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Tipo de Ordem -->
+            <div class="flex items-center bg-navy-950 p-1 rounded-xl border border-white/10 text-xs">
+              <button id="mode-fixed" onclick="setDraftMode('fixed')" class="px-3 py-1.5 rounded-lg font-semibold transition-all">
+                Ordem Fixa
+              </button>
+              <button id="mode-snake" onclick="setDraftMode('snake')" class="px-3 py-1.5 rounded-lg font-semibold transition-all">
+                Serpentina 🐍
+              </button>
+            </div>
+
+            <button onclick="shuffleDraftOrder()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/20 transition-all flex items-center gap-1.5">
+              <span>🎲 Sortear Ordem</span>
+            </button>
+
+            <button id="btn-undo" onclick="undoLastPick()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-white/10 text-xs font-semibold transition-all flex items-center gap-1.5">
+              <span>↩️ Desfazer Última</span>
+            </button>
+
+            <button onclick="openConfirmModal('resetDraft')" class="px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 text-xs font-semibold transition-all">
+              Resetar Draft
+            </button>
+          </div>
+        </div>
+
+        <!-- Regra opcional de Pote Livre -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
+          <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+            <input id="toggle-any-pot" type="checkbox" onchange="toggleFreePotMode(this.checked)" class="w-4 h-4 rounded accent-gold-500 cursor-pointer" />
+            <span class="text-xs text-slate-300">Liberar escolha de <strong>qualquer pote</strong> (não travar no pote da rodada)</span>
+          </label>
+          <span id="draft-progress-label" class="text-xs text-slate-400 font-medium">0 de 0 escolhidos</span>
+        </div>
+
+        <!-- Fila Visual da Ordem -->
+        <div id="draft-order-bar" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+          <!-- Renderizado via JS -->
+        </div>
+      </div>
+
+      <!-- Banner Destaque: Capitão da Vez ou Draft Finalizado -->
+      <div id="turn-banner">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Área Principal do Draft: Potes à Esquerda + Times à Direita -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- Coluna Esquerda: Jogadores Disponíveis por Pote -->
+        <div class="lg:col-span-5 bg-navy-900/90 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-base text-white">Jogadores nos Potes</h3>
+            <span id="active-pot-badge" class="px-2.5 py-1 rounded-lg bg-gold-500/15 text-gold-400 text-xs font-bold border border-gold-400/30">
+              Pote 1
+            </span>
+          </div>
+
+          <!-- Abas dos 5 Potes -->
+          <div id="draft-pot-tabs" class="grid grid-cols-5 gap-1.5 bg-navy-950 p-1.5 rounded-xl border border-white/10">
+            <!-- Renderizado via JS -->
+          </div>
+
+          <!-- Lista de Jogadores do Pote Selecionado -->
+          <div id="draft-pot-players" class="space-y-2.5 max-h-[460px] overflow-y-auto pr-1">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+
+        <!-- Coluna Direita: Os 5 Times sendo Montados -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display font-bold text-base text-white">Escalação dos Times ao Vivo</h3>
+            <button onclick="switchView('summary')" class="text-xs font-semibold text-gold-400 hover:text-gold-300 underline underline-offset-4">
+              Ver tela de compartilhamento →
+            </button>
+          </div>
+
+          <div id="live-teams-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TELA 3: TIMES PRONTOS / COMPARTILHAR ==================== -->
+    <section id="view-summary" class="hidden space-y-6 animate-pop">
+      <div class="bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 border border-gold-400/30 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-gold-400/15 text-gold-400 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+            Resultado Oficial
+          </span>
+          <h2 class="font-display font-extrabold text-xl sm:text-2xl text-white">Times Formados — Copa Cristã</h2>
+          <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Copie a escalação formatada e envie direto no grupo do WhatsApp.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+          <button onclick="copyWhatsAppText()" class="flex-1 md:flex-initial px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-display font-extrabold text-sm shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.82 14.01c-.24.68-1.41 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.37-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.27-.29.58-.36.78-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.16.07.14.12.31.02.5-.1.19-.15.31-.29.48-.15.17-.31.38-.44.51-.15.14-.3.3-.13.59.17.29.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.15.46.12.63-.07.17-.19.73-.85.92-1.14.19-.29.39-.24.66-.14.27.1 1.7.8 1.99.95.29.14.49.22.56.34.07.12.07.69-.17 1.37z"/>
+            </svg>
+            <span>Copiar Escalações para WhatsApp</span>
+          </button>
+
+          <button onclick="openWhatsAppDirect()" class="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold border border-white/10 transition-all">
+            Abrir Direto no WhatsApp
+          </button>
+        </div>
+      </div>
+
+      <!-- Cards Finais dos 5 Times -->
+      <div id="final-teams-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Prévia do Texto Formatado -->
+      <div class="bg-navy-900/90 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-sm text-slate-200">Prévia da Mensagem para WhatsApp</h3>
+          <button onclick="copyWhatsAppText()" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300">
+            Copiar texto
+          </button>
+        </div>
+        <textarea id="whatsapp-preview" readonly rows="10" class="w-full rounded-xl bg-navy-950 border border-white/10 p-3.5 text-xs sm:text-sm text-slate-200 font-mono focus:outline-none"></textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal para Colar Lista de Nomes em Lote -->
+  <div id="bulk-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-navy-900 border border-white/15 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between">
+        <h3 id="bulk-modal-title" class="font-display font-bold text-lg text-white">Colar Jogadores no Pote 1</h3>
+        <button onclick="closeBulkModal()" class="text-slate-400 hover:text-white p-1">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+          </svg>
+        </button>
+      </div>
+      <p class="text-xs text-slate-400">
+        Cole um nome por linha (ou separados por vírgula). Não há limite de jogadores por pote. Você poderá adicionar fotos individualmente depois.
+      </p>
+      <textarea id="bulk-textarea" rows="7" placeholder="João Silva&#10;Pedro Santos&#10;Lucas Oliveira&#10;Gabriel Costa&#10;Mateus Lima" class="w-full rounded-xl bg-navy-950 border border-white/15 p-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-gold-400"></textarea>
+      <div class="flex items-center justify-end gap-2.5 pt-1">
+        <button onclick="closeBulkModal()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs sm:text-sm font-medium">Cancelar</button>
+        <button onclick="confirmBulkAdd()" class="px-5 py-2 rounded-xl bg-gold-500 hover:bg-gold-400 text-navy-950 text-xs sm:text-sm font-bold">Adicionar ao Pote</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de Confirmação Personalizado (Substitui confirm()) -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-<!-- ... existing code ... -->
+    <div class="bg-navy-900 border border-white/15 rounded-2xl max-w-sm w-full p-5 sm:p-6 space-y-4 shadow-2xl animate-pop">
+      <h3 id="confirm-modal-title" class="font-display font-bold text-lg text-white">Confirmar ação</h3>
+      <p id="confirm-modal-desc" class="text-sm text-slate-300">Tem certeza que deseja continuar?</p>
       <div class="flex items-center justify-end gap-2.5 pt-2">
         <button onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm font-medium">Cancelar</button>
         <button id="confirm-modal-action" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold shadow-lg">Confirmar</button>
@@ -39,116 +378,14 @@
     </div>
   </div>
 
-  <!-- Modal Criativo: Credencial da Comissão (Google + Código da Sala + Nuvem Firebase) -->
-  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-    <div class="bg-navy-900 border border-gold-400/25 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-pop max-h-[92vh] overflow-y-auto">
-      <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
-        <div>
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold-400/15 border border-gold-400/30 text-gold-300 text-[11px] font-bold uppercase tracking-wider">
-            🛡️ Credencial da Comissão
-          </span>
-          <h3 class="font-display font-extrabold text-xl text-white mt-1">Acesso &amp; Inscrições na Nuvem</h3>
-          <p class="text-xs text-slate-400 mt-0.5">
-            Entre com Google ou use o Código de Sala da Copa Cristã para salvar inscrições automaticamente enquanto os atletas chegam.
-          </p>
-        </div>
-        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white p-1">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
-          </svg>
-        </button>
-      </div>
-
-      <!-- Status Atual -->
-      <div id="auth-session-card" class="rounded-xl bg-navy-950/90 border border-white/10 p-3.5 flex items-center justify-between gap-3">
-        <!-- Preenchido via JS -->
-      </div>
-
-      <!-- Login com Google -->
-      <div class="space-y-2">
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">1. Identidade do Organizador (Google)</label>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <button type="button" onclick="signInWithGoogleCommission()" class="flex-1 min-w-[210px] py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-navy-950 font-bold text-xs sm:text-sm shadow transition-all flex items-center justify-center gap-2.5">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.54-1.14 2.85-2.4 3.72v3.05h3.88c2.27-2.09 3.785-5.17 3.785-9.97z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
-            </svg>
-            <span>Entrar com Google</span>
-          </button>
-          <button type="button" id="btn-sign-out-google" onclick="signOutCommission()" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition-all">
-            Sair da Conta
-          </button>
-        </div>
-      </div>
-
-      <!-- Código de Sala Compartilhada -->
-      <div class="space-y-2 pt-1 border-t border-white/10">
-        <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">2. Código da Sala da Copa Cristã</label>
-        <p class="text-[11px] text-slate-400">
-          Use um código de sala (ex: <span class="text-gold-300 font-semibold">COPA-CRISTA-2026</span>) para sincronizar inscrições de atletas e o draft entre aparelhos da comissão.
-        </p>
-        <div class="flex gap-2">
-          <input
-            id="room-code-input"
-            type="text"
-            maxlength="40"
-            placeholder="Ex: COPA-CRISTA-2026"
-            class="flex-1 min-w-0 rounded-xl bg-navy-950 border border-white/15 px-3 py-2 text-xs sm:text-sm font-semibold uppercase text-white placeholder-slate-600 focus:outline-none focus:border-gold-400"
-          />
-          <button type="button" onclick="applyRoomCode()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition-all shrink-0">
-            Conectar Sala
-          </button>
-        </div>
-      </div>
-
-      <!-- Configuração Opcional de Projeto Firebase (somente se não houver config injetada) -->
-      <div id="custom-firebase-section" class="space-y-2 pt-1 border-t border-white/10">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">3. Chave de Nuvem (Firebase Web Config)</label>
-          <button type="button" onclick="clearCustomFirebaseConfig()" class="text-[11px] text-slate-400 hover:text-rose-300 underline">Limpar chave</button>
-        </div>
-        <p class="text-[11px] text-slate-400">
-          Cole o objeto <code class="text-blue-300">{ apiKey, authDomain, projectId, ... }</code> do seu projeto Firebase para ativar o salvamento em nuvem. Sem chave, o app funciona 100% no aparelho via armazenamento local.
-        </p>
-        <textarea id="firebase-config-textarea" rows="3" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-xl bg-navy-950 border border-white/15 p-2.5 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-blue-500"></textarea>
-        <button type="button" onclick="saveCustomFirebaseConfig()" class="w-full py-2 px-3 rounded-xl bg-gold-400/20 hover:bg-gold-400/30 text-gold-300 border border-gold-400/40 text-xs font-bold transition-all">
-          Salvar &amp; Ativar Nuvem Firebase
-        </button>
-      </div>
-    </div>
-  </div>
-<!-- ... existing code ... -->
   <!-- Rodapé -->
   <footer class="border-t border-white/5 py-4 px-4 text-center text-xs text-slate-500">
-    Copa Cristã — Sistema Oficial de Draft &bull; <span id="footer-sync-status">Salvamento automático local + nuvem</span>
+    Copa Cristã — Sistema Oficial de Draft &bull; Salvamento automático ativado
   </footer>
-<!-- ... existing code ... -->
-  <script type="module">
-    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import {
-      getAuth,
-      GoogleAuthProvider,
-      signInWithPopup,
-      signInAnonymously,
-      signInWithCustomToken,
-      signOut,
-      onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import {
-      getFirestore,
-      doc,
-      setDoc,
-      getDoc,
-      onSnapshot
-    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+  <script>
     // ==================== ESTADO GLOBAL DA APLICAÇÃO ====================
     const STORAGE_KEY = 'copa_crista_draft_v1';
-    const ROOM_STORAGE_KEY = 'copa_crista_room_code_v1';
-    const FB_CONFIG_STORAGE_KEY = 'copa_crista_fb_config_v1';
-    const DEFAULT_ROOM_CODE = 'COPA-CRISTA-OFICIAL';
 
     const TEAM_COLORS = [
       { badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30', accent: 'border-amber-500/40', dot: 'bg-amber-400' },
@@ -173,478 +410,18 @@
         draftMode: 'snake', // 'fixed' | 'snake'
         allowAnyPot: false,
         activePotTab: 0,
-        pickHistory: [],
-        updatedAt: Date.now()
+        pickHistory: []
       };
     }
 
     let state = loadState();
-    let roomCode = loadRoomCode();
     let bulkTargetPot = 0;
     let pendingConfirmAction = null;
 
-    // Estado da Nuvem / Autenticação Firebase
-    let fbApp = null;
-    let fbAuth = null;
-    let fbDb = null;
-    let fbUser = null;
-    let fbUnsubscribeDoc = null;
-    let cloudConnected = false;
-    let cloudSyncing = false;
-    let isApplyingRemoteState = false;
-    let cloudSaveTimer = null;
-
-    function sanitizeRoomCode(raw) {
-      const cleaned = String(raw || '')
-        .toUpperCase()
-        .replace(/[^A-Z0-9_-]/g, '-')
-        .replace(/-+/g, '-')
-        .replace(/^-|-$/g, '');
-      return cleaned || DEFAULT_ROOM_CODE;
-    }
-
-    function loadRoomCode() {
-      try {
-        const saved = localStorage.getItem(ROOM_STORAGE_KEY);
-        return sanitizeRoomCode(saved || DEFAULT_ROOM_CODE);
-      } catch (e) {
-        return DEFAULT_ROOM_CODE;
-      }
-    }
-
-    function saveRoomCode(code) {
-      roomCode = sanitizeRoomCode(code);
-      try {
-        localStorage.setItem(ROOM_STORAGE_KEY, roomCode);
-      } catch (e) {}
-    }
-
-    function resolveFirebaseConfig() {
-      try {
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          const parsedEnv = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-          if (parsedEnv && parsedEnv.apiKey && parsedEnv.projectId) {
-            return { config: parsedEnv, source: 'environment' };
-          }
-        }
-      } catch (e) {}
-
-      try {
-        const savedCustom = localStorage.getItem(FB_CONFIG_STORAGE_KEY);
-        if (savedCustom) {
-          const parsedCustom = JSON.parse(savedCustom);
-          if (parsedCustom && parsedCustom.apiKey && parsedCustom.projectId) {
-            return { config: parsedCustom, source: 'custom' };
-          }
-        }
-      } catch (e) {}
-
-      return { config: null, source: 'none' };
-    }
-
-    function getAppIdentifier() {
-      try {
-        if (typeof __app_id !== 'undefined' && __app_id) {
-          return String(__app_id).replace(/[^a-zA-Z0-9_-]/g, '_');
-        }
-      } catch (e) {}
-      return 'copa-crista-draft';
-    }
-
-    function getRoomDocumentRef() {
-      if (!fbDb || !fbUser) return null;
-      const appId = getAppIdentifier();
-      // Usa caminho público compartilhado por sala quando autenticado, respeitando as regras da coleção
-      return doc(fbDb, 'artifacts', appId, 'public', 'data', 'copa_crista_rooms', roomCode);
-    }
-
-    function updateCloudIndicator() {
-      const dot = document.getElementById('cloud-status-dot');
-      const label = document.getElementById('cloud-status-label');
-      const footerSync = document.getElementById('footer-sync-status');
-
-      if (!dot || !label) return;
-
-      if (cloudSyncing) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-gold-400 animate-ping shrink-0';
-        label.textContent = `Salvando (${roomCode})...`;
-        if (footerSync) footerSync.textContent = `Sincronizando inscrições na sala ${roomCode}...`;
-        return;
-      }
-
-      if (cloudConnected && fbUser) {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
-        const identity = fbUser.isAnonymous
-          ? `Sala ${roomCode}`
-          : `${fbUser.displayName || fbUser.email || 'Comissão'} • ${roomCode}`;
-        label.textContent = identity;
-        if (footerSync) {
-          footerSync.textContent = fbUser.isAnonymous
-            ? `Nuvem ativa na sala ${roomCode} (Inscrições salvas automaticamente)`
-            : `Conectado como ${fbUser.email || fbUser.displayName} • Sala ${roomCode}`;
-        }
-      } else {
-        dot.className = 'w-2.5 h-2.5 rounded-full bg-blue-400 shrink-0';
-        label.textContent = `Local • ${roomCode}`;
-        if (footerSync) {
-          footerSync.textContent = `Salvo localmente neste aparelho (Sala ${roomCode}) • Configure o Google/Firebase para sincronizar na nuvem`;
-        }
-      }
-
-      renderAuthModalState();
-    }
-
-    function renderAuthModalState() {
-      const sessionCard = document.getElementById('auth-session-card');
-      const btnSignOut = document.getElementById('btn-sign-out-google');
-      const roomInput = document.getElementById('room-code-input');
-      const fbTextarea = document.getElementById('firebase-config-textarea');
-      if (!sessionCard) return;
-
-      if (roomInput && document.activeElement !== roomInput) {
-        roomInput.value = roomCode;
-      }
-
-      if (fbTextarea && document.activeElement !== fbTextarea) {
-        try {
-          fbTextarea.value = localStorage.getItem(FB_CONFIG_STORAGE_KEY) || '';
-        } catch (e) {}
-      }
-
-      const isGoogleUser = !!(fbUser && !fbUser.isAnonymous);
-      if (btnSignOut) {
-        btnSignOut.classList.toggle('hidden', !isGoogleUser);
-      }
-
-      if (cloudConnected && fbUser) {
-        sessionCard.innerHTML = `
-          <div class="min-w-0">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">● Nuvem Sincronizada</div>
-            <div class="text-sm font-bold text-white truncate mt-0.5">
-              ${isGoogleUser ? escapeHtml(fbUser.displayName || 'Organizador Google') : `Sessão da Comissão (${escapeHtml(roomCode)})`}
-            </div>
-            <div class="text-xs text-slate-400 truncate">
-              ${isGoogleUser ? escapeHtml(fbUser.email || '') : 'Modo rápido ativo • Inscrições salvas na nuvem'}
-            </div>
-          </div>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold shrink-0">
-            ${escapeHtml(roomCode)}
-          </span>
-        `;
-      } else {
-        sessionCard.innerHTML = `
-          <div class="min-w-0">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-300">Modo Local Ativo</div>
-            <div class="text-sm font-bold text-white truncate mt-0.5">Salvamento automático no navegador</div>
-            <div class="text-xs text-slate-400">
-              Adicione uma chave Firebase abaixo ou faça login com Google para compartilhar e salvar na nuvem.
-            </div>
-          </div>
-          <span class="px-2.5 py-1 rounded-lg bg-white/10 text-slate-300 text-xs font-bold shrink-0">
-            ${escapeHtml(roomCode)}
-          </span>
-        `;
-      }
-    }
-
-    async function initFirebaseSync() {
-      if (typeof fbUnsubscribeDoc === 'function') {
-        fbUnsubscribeDoc();
-        fbUnsubscribeDoc = null;
-      }
-
-      const { config } = resolveFirebaseConfig();
-      if (!config) {
-        cloudConnected = false;
-        fbUser = null;
-        updateCloudIndicator();
-        return;
-      }
-
-      try {
-        const appName = `copa-crista-${config.projectId || 'default'}`;
-        const existingApp = getApps().find(a => a.name === appName);
-        fbApp = existingApp || initializeApp(config, appName);
-        fbAuth = getAuth(fbApp);
-        fbDb = getFirestore(fbApp);
-
-        onAuthStateChanged(fbAuth, async (user) => {
-          fbUser = user;
-          if (!user) {
-            try {
-              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                await signInWithCustomToken(fbAuth, __initial_auth_token);
-              } else {
-                await signInAnonymously(fbAuth);
-              }
-            } catch (authErr) {
-              cloudConnected = false;
-              updateCloudIndicator();
-            }
-            return;
-          }
-
-          subscribeToRoomDocument();
-        });
-      } catch (err) {
-        console.error('Erro ao inicializar Firebase:', err);
-        cloudConnected = false;
-        updateCloudIndicator();
-      }
-    }
-
-    function subscribeToRoomDocument() {
-      if (typeof fbUnsubscribeDoc === 'function') {
-        fbUnsubscribeDoc();
-        fbUnsubscribeDoc = null;
-      }
-
-      const docRef = getRoomDocumentRef();
-      if (!docRef) {
-        cloudConnected = false;
-        updateCloudIndicator();
-        return;
-      }
-
-      cloudConnected = true;
-      updateCloudIndicator();
-
-      fbUnsubscribeDoc = onSnapshot(
-        docRef,
-        async (snap) => {
-          if (snap.exists()) {
-            const remoteData = snap.data();
-            const remoteUpdated = Number(remoteData.updatedAt || 0);
-            const localUpdated = Number(state.updatedAt || 0);
-
-            // Se a nuvem tiver dados mais recentes (ou se o local estiver vazio e a nuvem tiver inscritos)
-            const localTotalPlayers = state.pots.reduce((acc, p) => acc + p.length, 0);
-            const remoteTotalPlayers = Array.isArray(remoteData.pots)
-              ? remoteData.pots.reduce((acc, p) => acc + (Array.isArray(p) ? p.length : 0), 0)
-              : 0;
-
-            if (remoteUpdated > localUpdated || (localTotalPlayers === 0 && remoteTotalPlayers > 0)) {
-              isApplyingRemoteState = true;
-              state = normalizeIncomingState(remoteData, state.currentView);
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              } catch (e) {}
-              refreshCurrentView();
-              isApplyingRemoteState = false;
-            }
-          } else {
-            // Se a sala ainda não existe na nuvem e há dados locais, envia o estado inicial
-            await pushStateToCloud(true);
-          }
-          cloudSyncing = false;
-          updateCloudIndicator();
-        },
-        (error) => {
-          console.error('Erro na escuta em tempo real da sala:', error);
-          cloudConnected = false;
-          cloudSyncing = false;
-          updateCloudIndicator();
-        }
-      );
-    }
-
-    function normalizeIncomingState(incoming, fallbackView = 'setup') {
-      const base = getDefaultState();
-      const teams = Array.isArray(incoming.teams) && incoming.teams.length === 5
-        ? incoming.teams.map((t, idx) => ({
-            id: idx,
-            name: String(t.name ?? `Time ${idx + 1}`),
-            captain: String(t.captain ?? '')
-          }))
-        : base.teams;
-
-      const pots = Array.isArray(incoming.pots) && incoming.pots.length === 5
-        ? incoming.pots.map((pot, pIdx) =>
-            Array.isArray(pot)
-              ? pot.map((pl, i) => ({
-                  id: String(pl.id || `cloud_${pIdx}_${i}_${Date.now()}`),
-                  name: String(pl.name || '').trim(),
-                  draftedByTeamId: pl.draftedByTeamId === null || pl.draftedByTeamId === undefined
-                    ? null
-                    : Number(pl.draftedByTeamId)
-                })).filter(pl => pl.name.length > 0)
-              : []
-          )
-        : base.pots;
-
-      const draftOrder = Array.isArray(incoming.draftOrder) && incoming.draftOrder.length === 5
-        ? incoming.draftOrder.map(Number)
-        : base.draftOrder;
-
-      return {
-        ...base,
-        currentView: ['setup', 'draft', 'summary'].includes(incoming.currentView)
-          ? incoming.currentView
-          : fallbackView,
-        teams,
-        pots,
-        draftOrder,
-        draftMode: incoming.draftMode === 'fixed' ? 'fixed' : 'snake',
-        allowAnyPot: Boolean(incoming.allowAnyPot),
-        activePotTab: Number.isInteger(incoming.activePotTab) ? incoming.activePotTab : 0,
-        pickHistory: Array.isArray(incoming.pickHistory) ? incoming.pickHistory : [],
-        updatedAt: Number(incoming.updatedAt || Date.now())
-      };
-    }
-
-    async function pushStateToCloud(immediate = false) {
-      if (isApplyingRemoteState) return;
-      const docRef = getRoomDocumentRef();
-      if (!docRef || !fbUser) return;
-
-      const executeSave = async () => {
-        try {
-          cloudSyncing = true;
-          updateCloudIndicator();
-          await setDoc(docRef, {
-            roomCode,
-            teams: state.teams,
-            pots: state.pots,
-            draftOrder: state.draftOrder,
-            draftMode: state.draftMode,
-            allowAnyPot: state.allowAnyPot,
-            activePotTab: state.activePotTab,
-            pickHistory: state.pickHistory,
-            updatedAt: state.updatedAt || Date.now(),
-            updatedBy: fbUser.isAnonymous ? 'comissao-sala' : (fbUser.email || fbUser.uid)
-          }, { merge: true });
-        } catch (err) {
-          console.error('Erro ao salvar na nuvem:', err);
-        } finally {
-          cloudSyncing = false;
-          updateCloudIndicator();
-        }
-      };
-
-      if (immediate) {
-        await executeSave();
-      } else {
-        clearTimeout(cloudSaveTimer);
-        cloudSaveTimer = setTimeout(executeSave, 250);
-      }
-    }
-
-    function refreshCurrentView() {
-      if (state.currentView === 'setup') renderSetup();
-      else if (state.currentView === 'draft') {
-        syncActivePotToCurrentTurn();
-        renderDraft();
-      } else if (state.currentView === 'summary') renderSummary();
-    }
-
-    function openAuthModal() {
-      renderAuthModalState();
-      const modal = document.getElementById('auth-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeAuthModal() {
-      const modal = document.getElementById('auth-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    async function signInWithGoogleCommission() {
-      if (!fbAuth) {
-        showToast('Adicione a chave Firebase abaixo primeiro para ativar o login com Google na nuvem.', 'warning');
-        return;
-      }
-      try {
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: 'select_account' });
-        await signInWithPopup(fbAuth, provider);
-        showToast('Conectado com Google! Inscrições sincronizadas na nuvem.');
-      } catch (err) {
-        console.error('Erro no login Google:', err);
-        showToast('Não foi possível concluir o login com Google. Verifique a configuração no Firebase.', 'warning');
-      }
-    }
-
-    async function signOutCommission() {
-      if (!fbAuth) return;
-      try {
-        await signOut(fbAuth);
-        showToast('Conta Google desconectada. Sessão da sala mantida.');
-      } catch (err) {
-        showToast('Erro ao sair da conta.', 'warning');
-      }
-    }
-
-    async function applyRoomCode() {
-      const input = document.getElementById('room-code-input');
-      const nextCode = sanitizeRoomCode(input ? input.value : roomCode);
-      saveRoomCode(nextCode);
-      if (input) input.value = roomCode;
-
-      if (fbDb && fbUser) {
-        const docRef = getRoomDocumentRef();
-        if (docRef) {
-          try {
-            const snap = await getDoc(docRef);
-            if (snap.exists()) {
-              isApplyingRemoteState = true;
-              state = normalizeIncomingState(snap.data(), state.currentView);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              refreshCurrentView();
-              isApplyingRemoteState = false;
-            }
-          } catch (e) {}
-        }
-        subscribeToRoomDocument();
-      }
-
-      updateCloudIndicator();
-      showToast(`Sala "${roomCode}" selecionada!`);
-    }
-
-    function saveCustomFirebaseConfig() {
-      const textarea = document.getElementById('firebase-config-textarea');
-      const raw = (textarea ? textarea.value : '').trim();
-      if (!raw) {
-        showToast('Cole o JSON de configuração do Firebase antes de salvar.', 'warning');
-        return;
-      }
-
-      try {
-        // Permite colar tanto JSON válido quanto um objeto JS simples
-        let parsed;
-        try {
-          parsed = JSON.parse(raw);
-        } catch (_) {
-          const normalizedJson = raw
-            .replace(/(\w+)\s*:/g, '"$1":')
-            .replace(/'/g, '"');
-          parsed = JSON.parse(normalizedJson);
-        }
-
-        if (!parsed || !parsed.apiKey || !parsed.projectId) {
-          showToast('Configuração incompleta: informe pelo menos apiKey e projectId.', 'warning');
-          return;
-        }
-
-        localStorage.setItem(FB_CONFIG_STORAGE_KEY, JSON.stringify(parsed));
-        showToast('Chave Firebase salva! Conectando à nuvem...');
-        initFirebaseSync();
-      } catch (err) {
-        showToast('Formato inválido. Verifique a estrutura da configuração do Firebase.', 'warning');
-      }
-    }
-
-    function clearCustomFirebaseConfig() {
-      try {
-        localStorage.removeItem(FB_CONFIG_STORAGE_KEY);
-      } catch (e) {}
-      const textarea = document.getElementById('firebase-config-textarea');
-      if (textarea) textarea.value = '';
-      initFirebaseSync();
-      showToast('Chave de nuvem removida. Modo local ativado.', 'warning');
-    }
+    // Armazena temporariamente a foto selecionada antes de adicionar cada jogador nos 5 potes
+    const pendingPotPhotos = [null, null, null, null, null];
+    // Guarda qual jogador está tendo sua foto alterada pelo seletor oculto
+    let editingPhotoTarget = null;
 
     function loadState() {
       try {
@@ -654,61 +431,1025 @@
         if (!parsed.teams || parsed.teams.length !== 5 || !parsed.pots || parsed.pots.length !== 5) {
           return getDefaultState();
         }
-        return normalizeIncomingState(parsed, parsed.currentView || 'setup');
+        // Garante compatibilidade com jogadores salvos antes da propriedade photo
+        parsed.pots = parsed.pots.map((pot, pIdx) =>
+          Array.isArray(pot)
+            ? pot.map((pl, idx) => ({
+                id: pl.id || `p_${pIdx}_${idx}_${Date.now()}`,
+                name: pl.name || '',
+                photo: typeof pl.photo === 'string' && pl.photo.startsWith('data:image/') ? pl.photo : null,
+                draftedByTeamId: pl.draftedByTeamId ?? null
+              }))
+            : []
+        );
+        return { ...getDefaultState(), ...parsed };
       } catch (e) {
         return getDefaultState();
       }
     }
 
     function saveState() {
-      state.updatedAt = Date.now();
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         console.error('Erro ao salvar no localStorage:', e);
+        showToast('Limite de armazenamento atingido. Tente remover ou usar fotos menores.', 'warning');
       }
-      pushStateToCloud(false);
     }
 
-    // Expõe funções necessárias para os handlers inline HTML (módulo ES)
-    Object.assign(window, {
-      switchView,
-      openAuthModal,
-      closeAuthModal,
-      signInWithGoogleCommission,
-      signOutCommission,
-      applyRoomCode,
-      saveCustomFirebaseConfig,
-      clearCustomFirebaseConfig,
-      fillSampleData,
-      openConfirmModal,
-      closeConfirmModal,
-      updateTeamField,
-      clearSinglePot,
-      handleAddSinglePlayer,
-      removePlayerFromPot,
-      openBulkModal,
-      closeBulkModal,
-      confirmBulkAdd,
-      goToDraft,
-      shuffleDraftOrder,
-      setDraftMode,
-      toggleFreePotMode,
-      undoLastPick,
-      moveOrder,
-      selectPotTab,
-      draftPlayer,
-      copyWhatsAppText,
-      openWhatsAppDirect
-    });
+    // ==================== PROCESSAMENTO DE IMAGEM (CANVAS 120x120 JPEG) ====================
+    function compressImageToDataURL(file, size = 120, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('Arquivo inválido'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+
+              // Recorte central quadrado (cover) para manter proporção sem distorcer rostos
+              const minSide = Math.min(img.width, img.height);
+              const sx = (img.width - minSide) / 2;
+              const sy = (img.height - minSide) / 2;
+
+              ctx.fillStyle = '#0d1526';
+              ctx.fillRect(0, 0, size, size);
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(dataUrl);
+            } catch (err) {
+              reject(err);
+            }
+          };
+          img.onerror = () => reject(new Error('Erro ao carregar imagem'));
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => reject(new Error('Erro ao ler arquivo'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function getInitials(name) {
+      const parts = String(name || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+      if (parts.length === 0) return '?';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function renderPlayerAvatar(player, sizeClasses = 'w-7 h-7 text-[10px]', extraClasses = '') {
+      if (player && player.photo) {
+        return `<img src="${player.photo}" alt="${escapeHtml(player.name)}" class="${sizeClasses} rounded-full object-cover border border-white/20 shrink-0 ${extraClasses}" />`;
+      }
+      const initials = getInitials(player ? player.name : '');
+      return `<span class="${sizeClasses} rounded-full bg-navy-800 border border-white/15 text-slate-300 font-bold flex items-center justify-center shrink-0 select-none ${extraClasses}">${escapeHtml(initials)}</span>`;
+    }
 
     // ==================== NAVEGAÇÃO E TOAST ====================
-<!-- ... existing code ... -->
+    function switchView(viewName) {
+      state.currentView = viewName;
+      saveState();
+
+      ['setup', 'draft', 'summary'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        const navBtn = document.getElementById(`nav-${v}`);
+        if (v === viewName) {
+          el.classList.remove('hidden');
+          navBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all flex items-center gap-1.5 bg-gold-500 text-navy-950 shadow';
+        } else {
+          el.classList.add('hidden');
+          navBtn.className = 'px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 text-slate-400 hover:text-white';
+        }
+      });
+
+      if (viewName === 'setup') renderSetup();
+      if (viewName === 'draft') {
+        syncActivePotToCurrentTurn();
+        renderDraft();
+      }
+      if (viewName === 'summary') renderSummary();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = type === 'error'
+        ? 'bg-rose-950/95 border-rose-500/40 text-rose-100'
+        : type === 'warning'
+        ? 'bg-amber-950/95 border-amber-500/40 text-amber-100'
+        : 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100';
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center justify-between gap-3 animate-pop ${styles}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ==================== TELA 1: CONFIGURAÇÃO ====================
+    function renderSetup() {
+      // 1. Renderiza os 5 Times e Capitães
+      const teamsGrid = document.getElementById('teams-setup-grid');
+      teamsGrid.innerHTML = state.teams.map((team, idx) => {
+        const color = TEAM_COLORS[idx];
+        return `
+          <div class="bg-navy-900/90 border ${color.accent} rounded-2xl p-4 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${color.badge}">
+                Time #${idx + 1}
+              </span>
+              <span class="w-2.5 h-2.5 rounded-full ${color.dot}"></span>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Nome do Time</label>
+              <input
+                type="text"
+                value="${escapeHtml(team.name)}"
+                oninput="updateTeamField(${idx}, 'name', this.value)"
+                placeholder="Ex: Leões de Judá"
+                class="w-full rounded-xl bg-navy-950 border border-white/10 px-3 py-2 text-sm font-semibold text-white placeholder-slate-600 focus:outline-none focus:border-gold-400"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Capitão (Fixo)</label>
+              <input
+                type="text"
+                value="${escapeHtml(team.captain)}"
+                oninput="updateTeamField(${idx}, 'captain', this.value)"
+                placeholder="Nome do capitão"
+                class="w-full rounded-xl bg-navy-950 border border-white/10 px-3 py-2 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-gold-400"
+              />
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 2. Renderiza os 5 Potes (sem limite de jogadores, com suporte a foto)
+      const potsGrid = document.getElementById('pots-setup-grid');
+      let totalPlayers = 0;
+
+      potsGrid.innerHTML = state.pots.map((pot, potIdx) => {
+        totalPlayers += pot.length;
+        const pendingPhoto = pendingPotPhotos[potIdx];
+
+        const playersListHtml = pot.length === 0
+          ? `<div class="text-center py-6 text-xs text-slate-500 border border-dashed border-white/10 rounded-xl">Nenhum jogador neste pote</div>`
+          : pot.map((player, pIdx) => `
+              <div class="flex items-center justify-between gap-2 bg-navy-950/90 border border-white/10 px-2.5 py-2 rounded-xl group hover:border-white/25 transition-all">
+                <div class="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onclick="triggerEditPlayerPhoto(${potIdx}, '${player.id}')"
+                    class="relative group/avatar shrink-0 rounded-full focus:outline-none"
+                    title="Clique para adicionar ou trocar a foto de ${escapeHtml(player.name)}"
+                  >
+                    ${renderPlayerAvatar(player, 'w-8 h-8 text-[11px]')}
+                    <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-navy-900 border border-white/25 text-slate-200 flex items-center justify-center opacity-85 group-hover/avatar:bg-gold-500 group-hover/avatar:text-navy-950 transition-colors">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-2.5 h-2.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                      </svg>
+                    </span>
+                  </button>
+                  <div class="min-w-0">
+                    <span class="text-xs font-medium text-slate-200 truncate block">${escapeHtml(player.name)}</span>
+                    <span class="text-[10px] text-slate-500 block">#${pIdx + 1}${player.photo ? ' • com foto' : ''}</span>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0">
+                  ${player.photo ? `
+                    <button
+                      type="button"
+                      onclick="removePlayerPhoto(${potIdx}, '${player.id}')"
+                      class="text-slate-500 hover:text-amber-400 p-1 rounded transition-colors"
+                      title="Remover foto"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clip-rule="evenodd" />
+                      </svg>
+                    </button>
+                  ` : ''}
+                  <button
+                    type="button"
+                    onclick="removePlayerFromPot(${potIdx}, '${player.id}')"
+                    class="text-slate-500 hover:text-rose-400 p-1 rounded transition-colors"
+                    title="Remover jogador"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `).join('');
+
+        return `
+          <div class="bg-navy-900/90 border border-white/10 rounded-2xl p-4 flex flex-col justify-between space-y-3 shadow-lg">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-display font-bold text-sm text-white">Pote ${potIdx + 1}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-400/20">
+                    ${pot.length} ${pot.length === 1 ? 'jogador' : 'jogadores'}
+                  </span>
+                  ${pot.length > 0 ? `
+                    <button onclick="clearSinglePot(${potIdx})" class="text-[11px] text-rose-400 hover:text-rose-300 px-1.5 py-0.5 rounded hover:bg-rose-500/10" title="Limpar este pote">
+                      Limpar
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Formulário rápido com foto opcional -->
+              <form onsubmit="handleAddSinglePlayer(event, ${potIdx})" class="space-y-1.5">
+                <div class="flex items-center gap-1.5">
+                  <!-- Botão de foto antes de adicionar -->
+                  <label
+                    class="w-9 h-9 rounded-xl border ${pendingPhoto ? 'border-gold-400 bg-gold-500/15' : 'border-white/15 bg-navy-950 hover:border-blue-400'} flex items-center justify-center cursor-pointer shrink-0 overflow-hidden transition-all"
+                    title="${pendingPhoto ? 'Foto selecionada (clique para trocar)' : 'Anexar foto do jogador'}"
+                  >
+                    ${pendingPhoto
+                      ? `<img src="${pendingPhoto}" alt="Prévia" class="w-full h-full object-cover" />`
+                      : `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-300" viewBox="0 0 20 20" fill="currentColor">
+                          <path fill-rule="evenodd" d="M4 5a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-1.586a1 1 0 01-.707-.293l-1.121-1.121A2 2 0 0011.172 3H8.828a2 2 0 00-1.414.586L6.293 4.707A1 1 0 015.586 5H4zm6 9a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                        </svg>`
+                    }
+                    <input type="file" accept="image/*" class="hidden" onchange="handlePendingPotPhoto(event, ${potIdx})" />
+                  </label>
+
+                  <input
+                    id="pot-input-${potIdx}"
+                    type="text"
+                    placeholder="Nome do jogador..."
+                    class="flex-1 min-w-0 rounded-xl bg-navy-950 border border-white/10 px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-blue-500"
+                  />
+
+                  <button
+                    type="submit"
+                    class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition-all shrink-0"
+                    title="Adicionar jogador"
+                  >
+                    +
+                  </button>
+                </div>
+
+                ${pendingPhoto ? `
+                  <div class="flex items-center justify-between text-[11px] text-gold-300 bg-gold-500/10 border border-gold-400/25 rounded-lg px-2 py-1">
+                    <span>📷 Foto pronta para anexar</span>
+                    <button type="button" onclick="clearPendingPotPhoto(${potIdx})" class="text-rose-300 hover:underline font-semibold">Remover</button>
+                  </div>
+                ` : ''}
+              </form>
+
+              <!-- Lista de Jogadores -->
+              <div class="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                ${playersListHtml}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onclick="openBulkModal(${potIdx})"
+              class="w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-[11px] font-semibold border border-white/10 transition-all"
+            >
+              📋 Colar lista de nomes
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('total-players-badge').textContent = `${totalPlayers} jogadores cadastrados`;
+    }
+
+    async function handlePendingPotPhoto(event, potIdx) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageToDataURL(file, 120, 0.75);
+        pendingPotPhotos[potIdx] = compressed;
+        renderSetup();
+      } catch (e) {
+        showToast('Não foi possível processar a foto selecionada.', 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    function clearPendingPotPhoto(potIdx) {
+      pendingPotPhotos[potIdx] = null;
+      renderSetup();
+    }
+
+    function triggerEditPlayerPhoto(potIdx, playerId) {
+      editingPhotoTarget = { potIdx, playerId };
+      const input = document.getElementById('edit-player-photo-input');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    async function handleEditPlayerPhotoFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !editingPhotoTarget) return;
+      const { potIdx, playerId } = editingPhotoTarget;
+      try {
+        const compressed = await compressImageToDataURL(file, 120, 0.75);
+        const player = state.pots[potIdx]?.find(p => p.id === playerId);
+        if (player) {
+          player.photo = compressed;
+          saveState();
+          renderSetup();
+          showToast(`Foto de ${player.name} atualizada!`);
+        }
+      } catch (e) {
+        showToast('Erro ao processar a foto.', 'error');
+      } finally {
+        editingPhotoTarget = null;
+        event.target.value = '';
+      }
+    }
+
+    function removePlayerPhoto(potIdx, playerId) {
+      const player = state.pots[potIdx]?.find(p => p.id === playerId);
+      if (!player) return;
+      player.photo = null;
+      saveState();
+      renderSetup();
+      showToast(`Foto de ${player.name} removida.`, 'warning');
+    }
+
+    function updateTeamField(teamIdx, field, value) {
+      state.teams[teamIdx][field] = value;
+      saveState();
+    }
+
+    function clearSinglePot(potIdx) {
+      const removedIds = new Set(state.pots[potIdx].map(p => p.id));
+      state.pots[potIdx] = [];
+      state.pickHistory = state.pickHistory.filter(id => !removedIds.has(id));
+      pendingPotPhotos[potIdx] = null;
+      saveState();
+      renderSetup();
+      showToast(`Pote ${potIdx + 1} esvaziado.`, 'warning');
+    }
+
+    function handleAddSinglePlayer(event, potIdx) {
+      event.preventDefault();
+      const input = document.getElementById(`pot-input-${potIdx}`);
+      const name = input.value.trim();
+      if (!name) return;
+
+      state.pots[potIdx].push({
+        id: `p_${potIdx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        photo: pendingPotPhotos[potIdx] || null,
+        draftedByTeamId: null
+      });
+      pendingPotPhotos[potIdx] = null;
+      saveState();
+      renderSetup();
+      const nextInput = document.getElementById(`pot-input-${potIdx}`);
+      if (nextInput) nextInput.focus();
+    }
+
+    function removePlayerFromPot(potIdx, playerId) {
+      state.pots[potIdx] = state.pots[potIdx].filter(p => p.id !== playerId);
+      state.pickHistory = state.pickHistory.filter(id => id !== playerId);
+      saveState();
+      renderSetup();
+    }
+
+    function openBulkModal(potIdx) {
+      bulkTargetPot = potIdx;
+      document.getElementById('bulk-modal-title').textContent = `Colar Jogadores no Pote ${potIdx + 1}`;
+      document.getElementById('bulk-textarea').value = '';
+      const modal = document.getElementById('bulk-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('bulk-textarea').focus(), 50);
+    }
+
+    function closeBulkModal() {
+      const modal = document.getElementById('bulk-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmBulkAdd() {
+      const rawText = document.getElementById('bulk-textarea').value;
+      const names = rawText
+        .split(/[\n,;]+/)
+        .map(n => n.trim())
+        .filter(n => n.length > 0);
+
+      if (names.length === 0) {
+        showToast('Digite ou cole pelo menos um nome.', 'warning');
+        return;
+      }
+
+      names.forEach((name, idx) => {
+        state.pots[bulkTargetPot].push({
+          id: `p_${bulkTargetPot}_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          name,
+          photo: null,
+          draftedByTeamId: null
+        });
+      });
+
+      saveState();
+      closeBulkModal();
+      renderSetup();
+      showToast(`${names.length} jogador(es) adicionado(s) ao Pote ${bulkTargetPot + 1}!`);
+    }
+
+    function fillSampleData() {
+      const sampleTeams = [
+        { id: 0, name: 'Leões de Judá', captain: 'Pr. Marcos' },
+        { id: 1, name: 'Águias da Fé', captain: 'Daniel Souza' },
+        { id: 2, name: 'Guerreiros de Gideão', captain: 'Tiago Alves' },
+        { id: 3, name: 'Atletas de Cristo', captain: 'Lucas Mendes' },
+        { id: 4, name: 'Aliança FC', captain: 'Rafael Costa' }
+      ];
+
+      const samplePots = [
+        ['Gabriel Rocha', 'Matheus Lima', 'Felipe Santos', 'Bruno Oliveira', 'João Pedro', 'Gustavo Pires', 'Vitor Hugo'],
+        ['André Martins', 'Caio Ribeiro', 'Henrique Dias', 'Thiago Nogueira', 'Rodrigo Barbosa', 'Samuel Duarte'],
+        ['Leonardo Castro', 'Eduardo Melo', 'Vinícius Gomes', 'Diego Carvalho', 'Fernando Correia'],
+        ['Igor Teixeira', 'Murilo Freitas', 'Renan Moreira', 'Wesley Monteiro', 'Arthur Cardoso'],
+        ['Caleb Ferreira', 'Davi Araújo', 'Elias Nascimento', 'Isaac Pinto', 'Natanael Vieira', 'Jonatas Prado']
+      ];
+
+      state.teams = sampleTeams;
+      state.pots = samplePots.map((list, potIdx) =>
+        list.map((name, idx) => ({
+          id: `sample_${potIdx}_${idx}_${Date.now()}`,
+          name,
+          photo: null,
+          draftedByTeamId: null
+        }))
+      );
+      pendingPotPhotos.fill(null);
+      state.pickHistory = [];
+      state.activePotTab = 0;
+      saveState();
+      renderSetup();
+      showToast('Dados de exemplo da Copa Cristã carregados!');
+    }
+
+    function goToDraft() {
+      const totalPlayers = state.pots.reduce((acc, pot) => acc + pot.length, 0);
+      if (totalPlayers === 0) {
+        showToast('Adicione pelo menos alguns jogadores nos potes antes de iniciar o Draft.', 'warning');
+        return;
+      }
+      switchView('draft');
+    }
+
+    // ==================== LÓGICA DO DRAFT (MÚLTIPLAS VOLTAS POR POTE) ====================
+    function getDraftStatus() {
+      const totalPlayers = state.pots.reduce((acc, pot) => acc + pot.length, 0);
+      const totalPicksDone = state.pickHistory.length;
+      const isComplete = totalPlayers > 0 && totalPicksDone >= totalPlayers;
+
+      let currentPotIndex = -1;
+      for (let i = 0; i < 5; i++) {
+        if (state.pots[i].some(p => p.draftedByTeamId === null)) {
+          currentPotIndex = i;
+          break;
+        }
+      }
+
+      let picksDoneInCurrentPot = 0;
+      if (currentPotIndex !== -1) {
+        picksDoneInCurrentPot = state.pots[currentPotIndex].filter(p => p.draftedByTeamId !== null).length;
+      }
+
+      const lapIndex = Math.floor(totalPicksDone / 5);
+      const pickInLap = totalPicksDone % 5;
+
+      let orderPosition = pickInLap;
+      if (state.draftMode === 'snake' && lapIndex % 2 === 1) {
+        orderPosition = 4 - pickInLap;
+      }
+
+      const currentTeamId = state.draftOrder[orderPosition];
+
+      return {
+        totalPlayers,
+        totalPicksDone,
+        isComplete,
+        currentPotIndex,
+        picksDoneInCurrentPot,
+        lapIndex,
+        pickInLap,
+        orderPosition,
+        currentTeamId
+      };
+    }
+
+    function syncActivePotToCurrentTurn() {
+      const status = getDraftStatus();
+      if (!status.isComplete && status.currentPotIndex !== -1) {
+        state.activePotTab = status.currentPotIndex;
+      }
+    }
+
+    function renderDraft() {
+      const status = getDraftStatus();
+
+      document.getElementById('mode-fixed').className = state.draftMode === 'fixed'
+        ? 'px-3 py-1.5 rounded-lg font-bold bg-gold-500 text-navy-950 transition-all'
+        : 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition-all';
+
+      document.getElementById('mode-snake').className = state.draftMode === 'snake'
+        ? 'px-3 py-1.5 rounded-lg font-bold bg-gold-500 text-navy-950 transition-all'
+        : 'px-3 py-1.5 rounded-lg font-semibold text-slate-400 hover:text-white transition-all';
+
+      document.getElementById('toggle-any-pot').checked = Boolean(state.allowAnyPot);
+      document.getElementById('draft-progress-label').textContent = `${status.totalPicksDone} de ${status.totalPlayers} escolhidos`;
+      document.getElementById('btn-undo').disabled = state.pickHistory.length === 0;
+
+      // Barra de Ordem dos 5 Capitães
+      const orderBar = document.getElementById('draft-order-bar');
+      orderBar.innerHTML = state.draftOrder.map((teamId, posIdx) => {
+        const team = state.teams[teamId];
+        const color = TEAM_COLORS[teamId];
+        const isCurrent = !status.isComplete && status.orderPosition === posIdx;
+
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border transition-all ${
+            isCurrent
+              ? 'bg-gold-500/15 border-gold-400 shadow-lg shadow-gold-500/10'
+              : 'bg-navy-950/90 border-white/10'
+          }">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-5 h-5 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 ${
+                isCurrent ? 'bg-gold-400 text-navy-950' : 'bg-white/10 text-slate-300'
+              }">
+                ${posIdx + 1}º
+              </span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(team.name || `Time ${teamId + 1}`)}</div>
+                <div class="text-[11px] text-slate-400 truncate">Cap. ${escapeHtml(team.captain || '—')}</div>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-0.5 shrink-0">
+              <button onclick="moveOrder(${posIdx}, -1)" ${posIdx === 0 ? 'disabled' : ''} class="text-slate-400 hover:text-white disabled:opacity-20 leading-none text-[10px] p-0.5" title="Subir na ordem">▲</button>
+              <button onclick="moveOrder(${posIdx}, 1)" ${posIdx === 4 ? 'disabled' : ''} class="text-slate-400 hover:text-white disabled:opacity-20 leading-none text-[10px] p-0.5" title="Descer na ordem">▼</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Banner de Destaque da Vez
+      const turnBanner = document.getElementById('turn-banner');
+      if (status.totalPlayers === 0) {
+        turnBanner.innerHTML = `
+          <div class="bg-navy-900 border border-white/10 rounded-2xl p-5 text-center space-y-2">
+            <p class="text-sm text-slate-300">Nenhum jogador cadastrado nos potes ainda.</p>
+            <button onclick="switchView('setup')" class="px-4 py-2 rounded-xl bg-gold-500 text-navy-950 text-xs font-bold">Voltar para Configuração</button>
+          </div>
+        `;
+      } else if (status.isComplete) {
+        turnBanner.innerHTML = `
+          <div class="bg-gradient-to-r from-emerald-950 via-navy-900 to-emerald-950 border border-emerald-400/40 rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl shrink-0">
+                🏆
+              </div>
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Draft Concluído!</span>
+                <h3 class="font-display font-extrabold text-lg sm:text-xl text-white">Todos os ${status.totalPlayers} jogadores foram escolhidos!</h3>
+                <p class="text-xs text-slate-300">Confira as escalações finais e copie para o grupo do WhatsApp.</p>
+              </div>
+            </div>
+            <button onclick="switchView('summary')" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-display font-extrabold text-sm shadow-lg transition-all">
+              Ver Times Prontos &amp; WhatsApp →
+            </button>
+          </div>
+        `;
+      } else {
+        const currentTeam = state.teams[status.currentTeamId];
+        const remainingInPot = state.pots[status.currentPotIndex].filter(p => p.draftedByTeamId === null).length;
+        const totalInPot = state.pots[status.currentPotIndex].length;
+
+        turnBanner.innerHTML = `
+          <div class="active-turn-card bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 border-2 border-gold-400/70 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-gold-400 text-navy-950 font-display font-extrabold text-lg flex items-center justify-center shadow-lg shrink-0">
+                ${status.pickInLap + 1}/5
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-gold-400">Vez de Escolher</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-slate-200 font-semibold">
+                    Volta ${status.lapIndex + 1} &bull; ${state.allowAnyPot ? 'Qualquer Pote Liberado' : `Pote ${status.currentPotIndex + 1} (${remainingInPot} de ${totalInPot} restantes)`}
+                  </span>
+                </div>
+                <h3 class="font-display font-extrabold text-xl sm:text-2xl text-white mt-0.5">
+                  ${escapeHtml(currentTeam.captain || `Capitão ${status.currentTeamId + 1}`)}
+                  <span class="text-sm sm:text-base font-semibold text-gold-300">(${escapeHtml(currentTeam.name || `Time ${status.currentTeamId + 1}`)})</span>
+                </h3>
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-300 bg-navy-950/80 border border-white/10 px-3.5 py-2.5 rounded-xl">
+              ${state.allowAnyPot
+                ? `Escolha qualquer jogador disponível nos potes`
+                : `Selecione um jogador disponível no <strong class="text-gold-400">Pote ${status.currentPotIndex + 1}</strong>`
+              }
+            </div>
+          </div>
+        `;
+      }
+
+      // Abas dos 5 Potes
+      const potTabs = document.getElementById('draft-pot-tabs');
+      potTabs.innerHTML = state.pots.map((pot, idx) => {
+        const remaining = pot.filter(p => p.draftedByTeamId === null).length;
+        const isSelected = state.activePotTab === idx;
+        const isCurrentTurnPot = !status.isComplete && status.currentPotIndex === idx;
+
+        return `
+          <button
+            onclick="selectPotTab(${idx})"
+            class="py-2 px-1 rounded-lg text-center transition-all relative ${
+              isSelected
+                ? 'bg-blue-600 text-white font-bold shadow'
+                : 'text-slate-400 hover:text-white hover:bg-white/5 font-medium'
+            }"
+          >
+            <div class="text-xs">Pote ${idx + 1}</div>
+            <div class="text-[10px] opacity-80">${remaining}/${pot.length}</div>
+            ${isCurrentTurnPot ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-gold-400 ring-2 ring-navy-950"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('active-pot-badge').textContent = `Pote ${state.activePotTab + 1}`;
+
+      // Lista de Jogadores do Pote Ativo (com foto circular ou iniciais)
+      const potPlayersContainer = document.getElementById('draft-pot-players');
+      const selectedPot = state.pots[state.activePotTab];
+      const canPickFromThisPot = !status.isComplete && (state.allowAnyPot || status.currentPotIndex === state.activePotTab);
+
+      if (selectedPot.length === 0) {
+        potPlayersContainer.innerHTML = `<div class="text-center py-8 text-xs text-slate-500">Nenhum jogador cadastrado neste pote.</div>`;
+      } else {
+        potPlayersContainer.innerHTML = selectedPot.map(player => {
+          const isDrafted = player.draftedByTeamId !== null;
+          if (isDrafted) {
+            const ownerTeam = state.teams[player.draftedByTeamId];
+            return `
+              <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-navy-950/50 border border-white/5 opacity-55">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderPlayerAvatar(player, 'w-8 h-8 text-[11px]', 'grayscale opacity-75')}
+                  <span class="text-sm text-slate-400 line-through truncate">${escapeHtml(player.name)}</span>
+                </div>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/5 text-slate-400 shrink-0">
+                  ${escapeHtml(ownerTeam.name || `Time ${player.draftedByTeamId + 1}`)}
+                </span>
+              </div>
+            `;
+          }
+
+          return `
+            <button
+              onclick="draftPlayer(${state.activePotTab}, '${player.id}')"
+              ${!canPickFromThisPot ? 'disabled' : ''}
+              class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all ${
+                canPickFromThisPot
+                  ? 'bg-navy-950 hover:bg-gold-500/15 border-white/10 hover:border-gold-400/60 text-white cursor-pointer group shadow-sm'
+                  : 'bg-navy-950/70 border-white/5 text-slate-400 cursor-not-allowed'
+              }"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderPlayerAvatar(player, 'w-9 h-9 text-xs')}
+                <span class="font-semibold text-sm truncate">${escapeHtml(player.name)}</span>
+              </div>
+              ${
+                canPickFromThisPot
+                  ? `<span class="px-2.5 py-1 rounded-lg bg-gold-500/20 group-hover:bg-gold-400 text-gold-300 group-hover:text-navy-950 text-xs font-bold transition-all shrink-0">Escolher</span>`
+                  : `<span class="text-[11px] text-slate-500 shrink-0">Aguardando Pote ${status.currentPotIndex + 1}</span>`
+              }
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Cards dos 5 Times sendo Montados (com foto circular ao lado do nome)
+      const liveTeamsGrid = document.getElementById('live-teams-grid');
+      liveTeamsGrid.innerHTML = state.teams.map((team, tIdx) => {
+        const color = TEAM_COLORS[tIdx];
+        const isTeamTurn = !status.isComplete && status.currentTeamId === tIdx;
+        const draftedPlayers = getTeamDraftedPlayers(tIdx);
+
+        return `
+          <div class="bg-navy-900/90 rounded-2xl p-3.5 border transition-all ${
+            isTeamTurn ? 'border-gold-400 ring-2 ring-gold-400/25' : 'border-white/10'
+          }">
+            <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/10">
+              <div class="min-w-0">
+                <h4 class="font-display font-bold text-sm text-white truncate">${escapeHtml(team.name || `Time ${tIdx + 1}`)}</h4>
+                <p class="text-[11px] text-gold-400 font-semibold truncate">⭐ Cap. ${escapeHtml(team.captain || 'Não definido')}</p>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${color.badge} shrink-0">
+                ${draftedPlayers.length + 1} atletas
+              </span>
+            </div>
+
+            <div class="space-y-1.5">
+              ${draftedPlayers.length === 0
+                ? `<div class="text-center py-3 text-[11px] text-slate-500 border border-dashed border-white/10 rounded-lg">Aguardando escolhas...</div>`
+                : draftedPlayers.map((item, idx) => `
+                    <div class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-navy-950 border border-white/10 text-slate-100">
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${renderPlayerAvatar(item.player, 'w-6 h-6 text-[9px]')}
+                        <span class="truncate font-medium">${idx + 1}. ${escapeHtml(item.player.name)}</span>
+                      </div>
+                      <span class="text-[10px] text-slate-400 shrink-0 ml-1">P${item.potIndex + 1}</span>
+                    </div>
+                  `).join('')
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getTeamDraftedPlayers(teamId) {
+      const result = [];
+      state.pickHistory.forEach(playerId => {
+        for (let potIdx = 0; potIdx < 5; potIdx++) {
+          const found = state.pots[potIdx].find(p => p.id === playerId && p.draftedByTeamId === teamId);
+          if (found) {
+            result.push({ player: found, potIndex: potIdx });
+            break;
+          }
+        }
+      });
+      return result;
+    }
+
+    function selectPotTab(potIdx) {
+      state.activePotTab = potIdx;
+      saveState();
+      renderDraft();
+    }
+
+    function setDraftMode(mode) {
+      state.draftMode = mode;
+      saveState();
+      renderDraft();
+    }
+
+    function toggleFreePotMode(enabled) {
+      state.allowAnyPot = Boolean(enabled);
+      saveState();
+      renderDraft();
+    }
+
+    function shuffleDraftOrder() {
+      const arr = [...state.draftOrder];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      state.draftOrder = arr;
+      saveState();
+      renderDraft();
+      showToast('Ordem dos capitães sorteada com sucesso!');
+    }
+
+    function moveOrder(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= 5) return;
+      const arr = [...state.draftOrder];
+      [arr[index], arr[target]] = [arr[target], arr[index]];
+      state.draftOrder = arr;
+      saveState();
+      renderDraft();
+    }
+
+    function draftPlayer(potIdx, playerId) {
+      const status = getDraftStatus();
+      if (status.isComplete) return;
+      if (!state.allowAnyPot && potIdx !== status.currentPotIndex) {
+        showToast(`Nesta rodada a escolha deve ser feita no Pote ${status.currentPotIndex + 1}.`, 'warning');
+        return;
+      }
+
+      const player = state.pots[potIdx].find(p => p.id === playerId);
+      if (!player || player.draftedByTeamId !== null) return;
+
+      player.draftedByTeamId = status.currentTeamId;
+      state.pickHistory.push(player.id);
+
+      const nextStatus = getDraftStatus();
+      if (!nextStatus.isComplete && nextStatus.currentPotIndex !== -1) {
+        state.activePotTab = nextStatus.currentPotIndex;
+      }
+
+      saveState();
+      renderDraft();
+
+      const teamName = state.teams[status.currentTeamId].name || `Time ${status.currentTeamId + 1}`;
+      showToast(`${player.name} escolhido para ${teamName}!`);
+    }
+
+    function undoLastPick() {
+      if (state.pickHistory.length === 0) return;
+      const lastPlayerId = state.pickHistory.pop();
+
+      for (let potIdx = 0; potIdx < 5; potIdx++) {
+        const player = state.pots[potIdx].find(p => p.id === lastPlayerId);
+        if (player) {
+          player.draftedByTeamId = null;
+          state.activePotTab = potIdx;
+          break;
+        }
+      }
+
+      saveState();
+      renderDraft();
+      showToast('Última escolha desfeita.', 'warning');
+    }
+
+    // ==================== TELA 3: TIMES PRONTOS & WHATSAPP ====================
+    function renderSummary() {
+      const finalGrid = document.getElementById('final-teams-grid');
+
+      finalGrid.innerHTML = state.teams.map((team, tIdx) => {
+        const color = TEAM_COLORS[tIdx];
+        const drafted = getTeamDraftedPlayers(tIdx);
+
+        return `
+          <div class="bg-navy-900/95 border ${color.accent} rounded-2xl p-4 space-y-3 shadow-xl">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${color.badge}">
+                Time ${tIdx + 1}
+              </span>
+              <span class="text-xs font-semibold text-slate-400">${drafted.length + 1} atletas</span>
+            </div>
+
+            <div>
+              <h3 class="font-display font-extrabold text-base text-white">${escapeHtml(team.name || `Time ${tIdx + 1}`)}</h3>
+              <div class="mt-1.5 px-3 py-2 rounded-xl bg-gold-500/15 border border-gold-400/30 text-xs font-bold text-gold-300 flex items-center gap-1.5">
+                <span>⭐</span>
+                <span class="truncate">${escapeHtml(team.captain || 'Capitão não definido')} (Cap.)</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5 pt-1">
+              ${drafted.length === 0
+                ? `<p class="text-xs text-slate-500 italic py-2">Nenhum jogador escolhido ainda.</p>`
+                : drafted.map((item, idx) => `
+                    <div class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-navy-950 border border-white/10 text-slate-200">
+                      <div class="flex items-center gap-2 min-w-0">
+                        ${renderPlayerAvatar(item.player, 'w-6 h-6 text-[9px]')}
+                        <span class="truncate">${idx + 1}. ${escapeHtml(item.player.name)}</span>
+                      </div>
+                      <span class="text-[10px] text-slate-500 shrink-0 ml-1">Pote ${item.potIndex + 1}</span>
+                    </div>
+                  `).join('')
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('whatsapp-preview').value = generateWhatsAppText();
+    }
+
+    function generateWhatsAppText() {
+      const lines = [
+        '🏆 *COPA CRISTÃ — TIMES OFICIAIS (DRAFT)* 🏆',
+        ''
+      ];
+
+      state.teams.forEach((team, tIdx) => {
+        const teamTitle = (team.name || `Time ${tIdx + 1}`).toUpperCase();
+        const captainName = team.captain || 'Não definido';
+        const drafted = getTeamDraftedPlayers(tIdx);
+
+        lines.push(`⚽ *${teamTitle}*`);
+        lines.push(`⭐ Capitão: *${captainName}*`);
+
+        if (drafted.length === 0) {
+          lines.push(`   _(Sem jogadores escolhidos)_`);
+        } else {
+          drafted.forEach((item, idx) => {
+            lines.push(`   ${idx + 1}. ${item.player.name} _(Pote ${item.potIndex + 1})_`);
+          });
+        }
+        lines.push('');
+      });
+
+      lines.push('🙏 _Que Deus abençoe todos os jogos da Copa Cristã!_');
+      return lines.join('\n');
+    }
+
+    function copyWhatsAppText() {
+      const text = generateWhatsAppText();
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('Escalações copiadas! Agora é só colar no WhatsApp.');
+      } catch (err) {
+        showToast('Não foi possível copiar automaticamente. Selecione o texto abaixo.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function openWhatsAppDirect() {
+      const text = encodeURIComponent(generateWhatsAppText());
+      window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
+    }
+
+    // ==================== MODAL DE CONFIRMAÇÃO ====================
+    function openConfirmModal(actionType) {
+      pendingConfirmAction = actionType;
+      const titleEl = document.getElementById('confirm-modal-title');
+      const descEl = document.getElementById('confirm-modal-desc');
+      const actionBtn = document.getElementById('confirm-modal-action');
+
+      if (actionType === 'resetDraft') {
+        titleEl.textContent = 'Resetar escolhas do Draft?';
+        descEl.textContent = 'Todos os jogadores voltarão para os seus potes originais (com suas fotos), mas os cadastros dos times, capitães e potes serão mantidos.';
+        actionBtn.textContent = 'Sim, Resetar Draft';
+      } else if (actionType === 'clearAll') {
+        titleEl.textContent = 'Apagar todos os dados?';
+        descEl.textContent = 'Isso limpará todos os nomes de times, capitães, fotos e jogadores cadastrados nos 5 potes.';
+        actionBtn.textContent = 'Sim, Limpar Tudo';
+      }
+
+      actionBtn.onclick = executePendingConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmAction = null;
+    }
+
+    function executePendingConfirm() {
+      if (pendingConfirmAction === 'resetDraft') {
+        state.pots.forEach(pot => pot.forEach(p => { p.draftedByTeamId = null; }));
+        state.pickHistory = [];
+        state.activePotTab = 0;
+        saveState();
+        renderDraft();
+        showToast('Draft resetado! Pronto para começar novamente.', 'warning');
+      } else if (pendingConfirmAction === 'clearAll') {
+        state = getDefaultState();
+        pendingPotPhotos.fill(null);
+        saveState();
+        switchView('setup');
+        showToast('Todos os dados foram limpos.', 'warning');
+      }
+      closeConfirmModal();
+    }
+
     // Inicialização
     window.addEventListener('DOMContentLoaded', () => {
       switchView(state.currentView || 'setup');
-      updateCloudIndicator();
-      initFirebaseSync();
     });
   </script>
 </body>
